@@ -1,0 +1,38 @@
+{
+  "name": "scenvo-tela",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scenvo-tela \u2014 Open multimodal canvas workbench for the tela inference engine",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "host": "node apps/host/server.mjs",
+    "start": "node apps/host/server.mjs",
+    "preflight": "node scripts/preflight.mjs",
+    "test:host": "node --test apps/host/host.test.mjs",
+    "smoke:host": "node scripts/check-host-ui.mjs",
+    "dev": "pnpm --filter @scenvo/web dev",
+    "build": "pnpm --filter @scenvo/core build && pnpm --filter @scenvo/web build",
+    "preview": "pnpm --filter @scenvo/web preview",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test && node --test apps/host/host.test.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "clean": "pnpm -r clean",
+    "smoke:lab": "node scripts/smoke-lab.mjs",
+    "smoke:ports": "node scripts/check-ports.mjs",
+    "smoke:crop": "node scripts/check-crop.mjs",
+    "smoke:comfy": "node scripts/check-comfy-ui.mjs",
+    "smoke:generate": "node scripts/check-generate.mjs",
+    "smoke:media": "node scripts/check-media.mjs",
+    "smoke:link": "node scripts/check-link-ui.mjs",
+    "smoke:ux": "node scripts/check-node-ux.mjs",
+    "comfy:api": "node scripts/extract-comfy-api.mjs",
+    "licenses": "node scripts/collect-licenses.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

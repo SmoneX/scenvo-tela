@@ -1,0 +1,104 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+npm-debug.log*
+yarn-error.log*
+
+# Build output
+dist/
+dist-ssr/
+build/
+*.local
+*.tsbuildinfo
+.vite/
+coverage/
+.turbo/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+!**/certs/.gitkeep
+
+# ---------------------------------------------------------------------------
+# Generated and user media
+#
+# Committing generated artefacts pollutes history and can leak private material.
+# Scenvo projects reference media by content hash, so none of this belongs in git.
+# ---------------------------------------------------------------------------
+models/
+outputs/
+renders/
+data/
+cache/
+uploads/
+*.scv
+!examples/**/*.scv
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.aac
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.tiff
+*.psd
+*.safetensors
+*.ckpt
+*.gguf
+*.pt
+*.pth
+*.onnx
+# ComfyUI API workflow exports are user-supplied and may name private models,
+# LoRAs or paths. Import them into Scenvo; never commit them.
+*.api.json
+
+# Allow documentation and UI assets
+!docs/**/*.png
+!docs/**/*.jpg
+!docs/**/*.svg
+!apps/web/public/**/*.png
+!apps/web/public/**/*.svg
+!apps/web/public/**/*.ico
+!apps/web/src/**/*.svg
+
+# Editor and OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temp
+*.log
+tmp/
+temp/
+
+# Local test artefacts (screenshots, disposable browser profiles)
+.screenshots/
+
+# Competitor research — local only, not part of the open-source project
+.research/
+
+# Handover notes for continuing this project on another machine.
+#
+# Machine-specific by nature: local paths, the author's own ComfyUI workflow,
+# backend addresses. They travel with a directory copy — that is the point — but
+# they must not be published with the release. Remove this entry if a note is
+# meant to be public.
+HANDOVER/

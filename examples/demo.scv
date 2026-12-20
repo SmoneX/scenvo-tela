@@ -1,0 +1,173 @@
+{
+  "format": "scenvo",
+  "version": 1,
+  "meta": {
+    "id": "prj_demo0000001",
+    "name": "Demo — one-minute scene",
+    "description": "A small worked example: a prompt feeds an image, the image becomes the first frame of a shot, and a shot list keeps the plan. All content is fictional.",
+    "createdAt": "2026-10-19T00:00:00.000Z",
+    "updatedAt": "2026-10-19T00:00:00.000Z"
+  },
+  "viewport": {
+    "x": -40,
+    "y": -40,
+    "zoom": 0.85
+  },
+  "nodes": [
+    {
+      "id": "text_prompt0001",
+      "type": "text",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "size": {
+        "width": 300,
+        "height": 190
+      },
+      "title": "Look and feel",
+      "data": {
+        "text": "A girl in a yellow raincoat waits under a bus shelter. Wet asphalt reflecting a single amber streetlight. Overcast, cool palette, one warm accent. Static camera, 35mm, shallow depth of field.",
+        "note": "Everything here is invented for the demo."
+      }
+    },
+    {
+      "id": "script_plan0001",
+      "type": "script",
+      "position": {
+        "x": 40,
+        "y": 300
+      },
+      "size": {
+        "width": 520,
+        "height": 400
+      },
+      "title": "Shot list",
+      "data": {
+        "synopsis": "A short scene about waiting for someone who may not arrive.",
+        "shots": [
+          {
+            "id": "shot_a0000001",
+            "number": "01",
+            "scene": "Bus shelter, night",
+            "description": "Wide establishing shot. Rain on the roof, amber glow on wet ground.",
+            "shotSize": "Wide",
+            "cameraMove": "Locked off",
+            "dialogue": "",
+            "duration": 5
+          },
+          {
+            "id": "shot_a0000002",
+            "number": "02",
+            "scene": "Bus shelter, night",
+            "description": "Medium. She checks her phone, screen light on her face.",
+            "shotSize": "Medium",
+            "cameraMove": "Slow push in",
+            "dialogue": "(quietly) Ten more minutes.",
+            "duration": 4
+          },
+          {
+            "id": "shot_a0000003",
+            "number": "03",
+            "scene": "Street, night",
+            "description": "Close on her feet as a bus passes without stopping; water splashes.",
+            "shotSize": "Close-up",
+            "cameraMove": "Handheld drift",
+            "dialogue": "",
+            "duration": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "image_frame0001",
+      "type": "image",
+      "position": {
+        "x": 420,
+        "y": 60
+      },
+      "size": {
+        "width": 320,
+        "height": 340
+      },
+      "title": "First frame",
+      "data": {
+        "fit": "cover",
+        "alt": "Placeholder for the generated keyframe",
+        "prompt": "A girl in a yellow raincoat under a bus shelter, wet asphalt, amber streetlight"
+      }
+    },
+    {
+      "id": "video_shot0001",
+      "type": "video",
+      "position": {
+        "x": 800,
+        "y": 60
+      },
+      "size": {
+        "width": 360,
+        "height": 300
+      },
+      "title": "Shot 01",
+      "data": {
+        "muted": true,
+        "loop": true,
+        "prompt": "A paper boat drifting down a rain-filled gutter at dusk",
+        "params": {
+          "aspectRatio": "16:9 (Widescreen)",
+          "megapixels": 1.0,
+          "duration": 5,
+          "steps": 10,
+          "seed": null
+        }
+      }
+    },
+    {
+      "id": "audio_vo0001",
+      "type": "audio",
+      "position": {
+        "x": 800,
+        "y": 400
+      },
+      "size": {
+        "width": 320,
+        "height": 170
+      },
+      "title": "Narration",
+      "data": {
+        "volume": 1,
+        "prompt": "Quiet, close narration, spoken just above a whisper"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_demo00000001",
+      "source": "text_prompt0001",
+      "target": "image_frame0001",
+      "sourceHandle": "out",
+      "targetHandle": "reference"
+    },
+    {
+      "id": "e_demo00000002",
+      "source": "image_frame0001",
+      "target": "video_shot0001",
+      "sourceHandle": "out",
+      "targetHandle": "reference"
+    },
+    {
+      "id": "e_demo00000003",
+      "source": "text_prompt0001",
+      "target": "video_shot0001",
+      "sourceHandle": "out",
+      "targetHandle": "reference"
+    },
+    {
+      "id": "e_demo00000004",
+      "source": "script_plan0001",
+      "target": "audio_vo0001",
+      "sourceHandle": "out",
+      "targetHandle": "prompt"
+    }
+  ]
+}

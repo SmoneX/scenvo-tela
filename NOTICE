@@ -1,0 +1,134 @@
+Scenvo-tela
+Copyright 2026 The Scenvo Authors
+
+Scenvo-tela 0.1.0 is built on Scenvo 0.3.1, an open multimodal canvas workbench
+(https://github.com/SmoneX/scenvo), distributed under the Apache License 2.0.
+It adds a local host service, a tela inference adapter, optional ComfyUI
+backend management and a built-in (but optional) MiniMax-H3 workflow preset.
+Scenvo and Scenvo-tela are published by the same author (李哥, credited as
+"Scenvo Authors") under the same account.
+
+--------------------------------------------------------------------------------
+TELA ENGINE (NOT INCLUDED)
+--------------------------------------------------------------------------------
+
+Scenvo-tela is an independent front-end and host. It does not include, link to,
+or redistribute the tela inference engine (https://github.com/sfumato-ai/tela)
+or any model weights. tela is a separate program, licensed under the Business
+Source License 1.1 by ScrapeGraphAI Inc. (d/b/a Sfumato AI), which converts to
+Apache-2.0 on 2030-12-07. Users install and run tela themselves and are
+responsible for complying with its license; no affiliation with or endorsement
+by Sfumato AI is implied.
+
+The host's model catalog metadata (pack layout, file names, sizes) is adapted
+from TelaDesktop (https://github.com/mailzwj/TelaDesktop), MIT License,
+Copyright (c) TelaDesktop contributors.
+
+MIT License text for the TelaDesktop attribution above:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+This open-source build is tool-only: it contains no model downloader in the
+Host or in any repository script, and stores no mirror or HuggingFace token
+settings. The model catalog is a compatibility reference only — it records
+external repositories, file names, target folders and license labels that were
+verified to work together in a specific local test environment (tela 0.5.25,
+ComfyUI 0.49.0, Windows + NVIDIA CUDA, December 2026). It does not mean this
+project owns, authorizes, distributes, recommends, endorses or warrants those
+models or their availability, and repository/file names are compatibility
+identifiers only. Model weights and their license terms belong to their
+respective rights holders (e.g. MiniMax-H3 Community License, Qwen License,
+Apache-2.0); they are not distributed with this project. Users obtain weights
+independently from the rights holders or official repositories and are
+responsible for confirming that their license permits their intended use.
+License labels are best-effort metadata, not legal advice; the model repository
+and its own license govern use.
+
+--------------------------------------------------------------------------------
+COMFYUI (NOT INCLUDED)
+--------------------------------------------------------------------------------
+
+Scenvo-tela does not include, bundle or redistribute ComfyUI source code or
+binaries. ComfyUI (https://github.com/comfyanonymous/ComfyUI) is a separate
+program licensed under GPL-3.0; the Host only supervises a ComfyUI installation
+the user already has and proxies requests to it on loopback. No ComfyUI code is
+linked into the Apache-2.0 Scenvo-tela codebase. Users are responsible for
+complying with ComfyUI's license and with any custom node packs they install.
+
+The built-in MiniMax-H3 preset is an optional API-format graph containing node
+class names, connections and parameter values only. It was authored for this
+project against the public node interface and model filenames of the local
+ComfyUI-MiniMax-H3 backend and is not copied from, sponsored by or endorsed by
+MiniMax, Comfy-Org, LightX2V or any upstream project. Its provenance and
+compatibility have not been independently verified; verify the terms of any
+third-party workflow, node pack, LoRA or model you use, and remove the preset
+from your copy if you do not need it.
+
+--------------------------------------------------------------------------------
+THIRD-PARTY COMPONENTS
+--------------------------------------------------------------------------------
+
+Scenvo is distributed under the Apache License, Version 2.0. It depends on the
+following third-party open source packages. Each is used under its own license;
+the list below is provided for attribution purposes and is not a modification of
+those licenses.
+
+Runtime dependencies
+  React, React DOM                 MIT
+  @xyflow/react (React Flow)       MIT
+  Zustand                          MIT
+  Zod                              MIT
+  Immer                            MIT
+  nanoid                           MIT
+  idb                              ISC
+  clsx                             MIT
+  lucide-react                     ISC
+
+Build and development dependencies
+  TypeScript                       Apache-2.0
+  Vite                             MIT
+  @vitejs/plugin-react             MIT
+  Tailwind CSS                     MIT
+  PostCSS, Autoprefixer            MIT
+  Vitest                           MIT
+  rimraf                           BlueOak-1.0.0
+
+NOTE ON MODEL WEIGHTS AND EXTERNAL SERVICES
+
+Scenvo does not ship, bundle, or redistribute any machine learning model
+weights. The canvas workbench is model-agnostic: it connects to inference
+backends that you configure and run yourself.
+
+If you connect Scenvo to third-party model providers, you are responsible for
+complying with those providers' terms of service and model licenses. Model
+licenses differ materially — some permit commercial use, some do not, and some
+impose use-based restrictions. Refer to each provider's own documentation.
+
+--------------------------------------------------------------------------------
+TRADEMARKS
+--------------------------------------------------------------------------------
+
+"Scenvo" is the name of this project. No registered trademark is claimed. The
+Apache License does not grant permission to use the project name or logo except
+as required for reasonable and customary use in describing the origin of the
+Work.
+
+All other trademarks referenced in this repository are the property of their
+respective owners and are used for identification purposes only. No endorsement
+or affiliation is implied.

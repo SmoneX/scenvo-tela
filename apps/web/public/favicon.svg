@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Scenvo">
+  <rect width="64" height="64" rx="14" fill="#16181D"/>
+  <path d="M19 45 C 19 31, 45 35, 45 21" stroke="#5B9DF9" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <circle cx="19" cy="45" r="5.5" fill="#4ECBB0"/>
+  <circle cx="45" cy="21" r="5.5" fill="#F2A65A"/>
+  <circle cx="32" cy="32.5" r="3" fill="#A78BFA"/>
+</svg>

@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    name: Type check, test and build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version comes from package.json's packageManager field; passing one
+      # here as well makes the action fail with "Multiple versions specified".
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Fails on the Linux runner if a file import relies on Windows' case
+      # insensitive file system, which is the most common cross-platform slip.
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Check for committed media
+        run: |
+          # Media and model files must never enter the repository. Catch a
+          # misconfigured .gitignore before review rather than after merge.
+          if git ls-files | grep -Ei '\.(mp4|mov|mkv|webm|avi|wav|mp3|flac|m4a|ogg|aac|safetensors|ckpt|gguf|pt|pth|onnx|bin|psd)$'; then
+            echo "::error::Media or model files are tracked by git. See CONTRIBUTING.md."
+            exit 1
+          fi
+          # .gitignore allows examples/*.scv and ignores the rest.
+          if git ls-files '*.scv' | grep -v '^examples/'; then
+            echo "::error::Project files are tracked outside examples/. See .gitignore."
+            exit 1
+          fi
+          # ComfyUI workflows are user-supplied and may name private models,
+          # LoRAs or local paths. Scenvo ships none.
+          if [ -n "$(git ls-files '*.api.json')" ]; then
+            echo "::error::A ComfyUI API workflow is tracked. Import it in the app; do not commit it."
+            exit 1
+          fi
+          echo "No media, model files, workflow exports or stray projects tracked."
+
+      - name: Check for handover notes
+        run: |
+          # Handover notes hold local paths and the author's own backend setup.
+          # They travel with a directory copy, never with the repository.
+          if git ls-files | grep -Eiq '(^|/)HANDOVER/'; then
+            echo "::error::HANDOVER/ is local-only and must not be published."
+            exit 1
+          fi
+          echo "No handover notes tracked."
+
+      - name: Check for secrets and private paths
+        run: |
+          # A leaked key or an absolute path from someone's laptop is cheap to
+          # catch here and expensive to remove from published history later.
+          fail=0
+          if git grep -nIE '(api[_-]?key|secret|access[_-]?token|password)[[:space:]]*[:=][[:space:]]*[A-Za-z0-9_/+-]{16,}'; then
+            echo "::error::A credential looks hard-coded. Use an environment variable."
+            fail=1
+          fi
+          if git grep -nIE '(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})'; then
+            echo "::error::A key-shaped literal is committed."
+            fail=1
+          fi
+          if git grep -nIE '[A-Za-z]:[\\/]{1,2}(Users|ComfyUI)[\\/]'; then
+            echo "::error::An absolute path from one machine is committed. Use an argument or an env var."
+            fail=1
+          fi
+          exit $fail
+
+      - name: Check licence headers
+        run: |
+          # Every source file states its licence. A file without one is either a
+          # copy from somewhere else or an oversight; both are worth stopping for.
+          missing=$(git ls-files '*.ts' '*.tsx' '*.mjs' '*.js' '*.css' \
+            | while read -r file; do
+                head -5 "$file" | grep -q 'Scenvo Authors' || echo "$file"
+              done)
+          if [ -n "$missing" ]; then
+            echo "::error::These files have no SPDX header:"
+            echo "$missing"
+            exit 1
+          fi
+          echo "Every source file declares its licence."

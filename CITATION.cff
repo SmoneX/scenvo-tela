@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Scenvo in academic or professional work, please cite it using this file."
+title: Scenvo-tela
+abstract: >-
+  A local-first, offline-capable multimodal canvas workbench with a local host
+  for the tela inference engine and an optional ComfyUI backend that you host
+  yourself.
+type: software
+authors:
+  - name: "李哥"
+    alias: "Scenvo Authors"
+version: 0.1.0
+license: Apache-2.0
+keywords:
+  - local-first
+  - offline
+  - air-gapped
+  - tela
+  - comfyui
+  - canvas
+  - multimodal
