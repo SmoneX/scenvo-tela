@@ -10,7 +10,7 @@
 
 ---
 
-> **Scenvo-tela 说明**：本文件基于 Scenvo 的中文说明；Scenvo-tela 由同一作者（李哥）发布，新增的本地 Host、默认 tela 引擎、ComfyUI 后端管理、一键启动（`start.cmd`）与内置 H3 模板，请以 [README.md](./README.md) 顶部中文说明为准。
+> **Scenvo-tela 说明**：本文件基于 Scenvo 的中文说明；Scenvo-tela 新增的本地 Host、默认 tela 引擎、ComfyUI 后端管理、一键启动（`start.cmd`）与内置 H3 模板，请以 [README.md](./README.md) 顶部中文说明为准。
 
 ---
 
@@ -102,7 +102,7 @@ pnpm comfy:api path/to/workflow.json my-workflow.api.json
 需要 **Node.js 20 及以上**和 **pnpm 9**。
 
 ```bash
-# 克隆 Scenvo-tela（与上游 Scenvo 同一作者）
+# 克隆 Scenvo-tela
 git clone https://github.com/SmoneX/scenvo-tela.git
 cd scenvo-tela
 pnpm install

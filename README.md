@@ -1,6 +1,8 @@
 # Scenvo-tela
 
-Scenvo-tela 与上游 [Scenvo](https://github.com/SmoneX/scenvo) 由同一作者（李哥）在相同账号发布：它在 Scenvo 画布前端的基础上加入本地 Host 服务（`apps/host`），用于驱动 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 推理引擎，并以浏览器工作流的方式在本机与局域网内使用。
+Scenvo-tela 在 [Scenvo](https://github.com/SmoneX/scenvo) 画布前端的基础上加入本地 Host 服务（`apps/host`），用于驱动 [sfumato-ai/tela](https://github.com/sfumato-ai/tela) 推理引擎，并以浏览器工作流的方式在本机与局域网内使用。
+
+![Scenvo-tela 无限画布工作台预览](./docs/assets/canvas-workbench.png)
 
 > **协议**：Apache-2.0（本分支基于上游 Scenvo 0.3.1）。本项目**不包含、不分发** tela 引擎、ComfyUI 与任何模型权重。tela 由 ScrapeGraphAI Inc. 以 Business Source License 1.1 发布（2030-12-07 转为 Apache-2.0），需用户自行安装；ComfyUI 是独立的 GPL-3.0 程序，由 Host 启动用户本机已有的安装并通过同源代理访问；模型权重遵循各自许可。详见 [NOTICE](./NOTICE)。
 
