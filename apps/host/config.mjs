@@ -40,7 +40,7 @@ export function defaultConfig() {
       checkpoint: 'minimax-h3-ref2va-int4.safetensors',
       textEncoder: 'qwen3vl_32b_minimax_h3_int4.safetensors',
       quant: 'dit=w4a8,text=w4a8',
-      vramBudget: '14gb',
+      vramBudget: 'auto',
       extraArgs: [],
     },
   }

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 
 import { defaultConfig, mergeConfig, publicConfig } from './config.mjs'
 import { createComfy } from './comfy.mjs'
-import { createEngine } from './engine.mjs'
+import { createEngine, parseVramBudgetMb, resolveVramPlan, suggestVramBudget } from './engine.mjs'
 import { checkRequest, isJsonMutation, queryTokenPath } from './guard.mjs'
 import { CATALOG, CATALOG_PACKS, catalog, removeInstalled } from './models.mjs'
 import { requiredModels } from '../../scripts/preflight.mjs'
@@ -29,8 +29,53 @@ test('default config points at the standard tela locations', () => {
   const cfg = defaultConfig()
   assert.equal(cfg.host.port, 5610)
   assert.equal(cfg.tela.port, 8765)
+  assert.equal(cfg.launch.vramBudget, 'auto')
   assert.match(cfg.engineDir, /tela$/i)
   assert.match(cfg.modelsDir, /\.tela/i)
+})
+
+test('VRAM budget auto follows GPU memory and low-VRAM adds host refiner', () => {
+  const cfg = defaultConfig()
+  assert.equal(suggestVramBudget(4096), '3gb')
+  assert.equal(suggestVramBudget(8192), '6gb')
+  assert.equal(suggestVramBudget(12288), '10gb')
+  assert.equal(suggestVramBudget(16283), '14gb')
+  assert.equal(suggestVramBudget(24576), '22gb')
+  assert.equal(suggestVramBudget(undefined), 'auto')
+  assert.equal(parseVramBudgetMb('14gb'), 14336)
+  assert.equal(parseVramBudgetMb('6144mb'), 6144)
+  assert.equal(parseVramBudgetMb('auto'), null)
+
+  const gpu8 = { gpu: { name: 'RTX 4060', vram_total_mb: 8192 } }
+  const autoPlan = resolveVramPlan(cfg, gpu8, 16 * 1024 ** 3)
+  assert.equal(autoPlan.vramBudget, '6gb')
+  assert.equal(autoPlan.suggestedVramBudget, '6gb')
+  assert.equal(autoPlan.auto, true)
+  assert.equal(autoPlan.budgetExceedsGpu, false)
+  assert.equal(autoPlan.addRefinerHost, true)
+  assert.equal(resolveVramPlan(cfg, gpu8, 8 * 1024 ** 3).addRefinerHost, false)
+
+  const manual = mergeConfig(cfg, { launch: { ...cfg.launch, vramBudget: '14gb' } })
+  const manualPlan = resolveVramPlan(manual, gpu8, 32 * 1024 ** 3)
+  assert.equal(manualPlan.vramBudget, '14gb')
+  assert.equal(manualPlan.auto, false)
+  assert.equal(manualPlan.budgetExceedsGpu, true)
+  assert.equal(manualPlan.addRefinerHost, true)
+
+  const pinned = mergeConfig(manual, {
+    launch: { ...manual.launch, extraArgs: ['--refiner-residency', 'off'] },
+  })
+  assert.equal(resolveVramPlan(pinned, gpu8, 32 * 1024 ** 3).addRefinerHost, false)
+
+  const fallback = resolveVramPlan(cfg, null, 32 * 1024 ** 3)
+  assert.equal(fallback.vramBudget, 'auto')
+  assert.equal(fallback.addRefinerHost, false)
+
+  const supervisor = createEngine({ getConfig: () => manual })
+  const args = supervisor.buildArgs(manual, manualPlan)
+  assert.equal(args[args.indexOf('--vram-budget') + 1], '14gb')
+  assert.equal(args[args.indexOf('--refiner-residency') + 1], 'host')
+  assert.equal(supervisor.snapshot().vramBudget, '14gb')
 })
 
 test('publicConfig hides the tela API key and config has no downloader settings', () => {

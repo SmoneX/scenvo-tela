@@ -12,12 +12,65 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import { logsDir } from './config.mjs'
 
 const MAX_LOGS = 1500
 const LOG_FILE_MAX = 20 * 1024 * 1024
+const LOW_VRAM_REFINER_MAX_MB = 8200
+const LOW_VRAM_HOST_RAM_BYTES = 16 * 1024 ** 3
+const DOCTOR_PROBE_TIMEOUT_MS = 15000
+
+export function suggestVramBudget(totalMb) {
+  const total = Number(totalMb)
+  if (!Number.isFinite(total) || total < 1024) return 'auto'
+  const gb = Math.max(3, Math.floor((total - 1536) / 1024))
+  return `${gb}gb`
+}
+
+export function parseVramBudgetMb(value) {
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(gb|gib|mb|mib)?\s*$/i.exec(String(value ?? ''))
+  if (!match) return null
+  const amount = Number(match[1])
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  const unit = (match[2] ?? 'gb').toLowerCase()
+  return unit.startsWith('g') ? amount * 1024 : amount
+}
+
+export function resolveVramPlan(cfg, report = null, hostRamBytes = os.totalmem()) {
+  const gpu = report && typeof report === 'object' ? report.gpu : null
+  const totalRaw = Number(gpu?.vram_total_mb)
+  const gpuVramTotalMb = Number.isFinite(totalRaw) && totalRaw >= 1024 ? Math.round(totalRaw) : null
+  const gpuName = typeof gpu?.name === 'string' ? gpu.name : null
+  const suggestedVramBudget = gpuVramTotalMb ? suggestVramBudget(gpuVramTotalMb) : null
+  const configuredRaw = typeof cfg?.launch?.vramBudget === 'string' ? cfg.launch.vramBudget.trim() : ''
+  const configuredVramBudget = configuredRaw || 'auto'
+  const auto = configuredVramBudget.toLowerCase() === 'auto'
+  const vramBudget = auto ? (suggestedVramBudget ?? 'auto') : configuredVramBudget
+  const configuredMb = auto ? null : parseVramBudgetMb(configuredVramBudget)
+  const budgetExceedsGpu = configuredMb !== null && gpuVramTotalMb !== null && configuredMb > gpuVramTotalMb
+  const extraArgs = Array.isArray(cfg?.launch?.extraArgs) ? cfg.launch.extraArgs : []
+  const hasRefiner = extraArgs.some(
+    (item) => item === '--refiner-residency' || (typeof item === 'string' && item.startsWith('--refiner-residency=')),
+  )
+  const addRefinerHost =
+    gpuVramTotalMb !== null &&
+    gpuVramTotalMb <= LOW_VRAM_REFINER_MAX_MB &&
+    hostRamBytes >= LOW_VRAM_HOST_RAM_BYTES &&
+    !hasRefiner
+  return {
+    vramBudget,
+    configuredVramBudget,
+    auto,
+    gpuName,
+    gpuVramTotalMb,
+    suggestedVramBudget,
+    budgetExceedsGpu,
+    addRefinerHost,
+  }
+}
 
 export function createEngine({ getConfig }) {
   const state = {
@@ -37,6 +90,8 @@ export function createEngine({ getConfig }) {
   let watchTimer = null
   let externalProbe = null
   let versionChecked = false
+  let launchPlan = null
+  let lastHardware = null
 
   const logs = []
   const logClients = new Set()
@@ -98,7 +153,7 @@ export function createEngine({ getConfig }) {
     return out
   }
 
-  function buildArgs(cfg = getConfig()) {
+  function buildArgs(cfg = getConfig(), plan = null) {
     const args = [
       'serve',
       '--models',
@@ -113,11 +168,13 @@ export function createEngine({ getConfig }) {
       .map((item) => item.trim())
       .filter(Boolean)
     for (const quant of quants) args.push('--quant', quant)
-    if (cfg.launch.vramBudget) args.push('--vram-budget', cfg.launch.vramBudget)
+    const vramBudget = plan?.vramBudget ?? cfg.launch.vramBudget
+    if (vramBudget) args.push('--vram-budget', vramBudget)
     if (cfg.tela.apiKey) args.push('--api-key', cfg.tela.apiKey)
     for (const extra of cfg.launch.extraArgs ?? []) {
       if (typeof extra === 'string' && extra.length > 0) args.push(extra)
     }
+    if (plan?.addRefinerHost) args.push('--refiner-residency', 'host')
     return args
   }
 
@@ -311,9 +368,34 @@ export function createEngine({ getConfig }) {
       /* the spawn below reports an unwritable cwd more clearly */
     }
 
-    const args = buildArgs(cfg)
+    const probe = probeDoctor(cfg, DOCTOR_PROBE_TIMEOUT_MS)
+    const plan = resolveVramPlan(cfg, probe.ok ? probe.report : null)
+    if (plan.gpuVramTotalMb !== null) {
+      lastHardware = {
+        gpuName: plan.gpuName,
+        gpuVramTotalMb: plan.gpuVramTotalMb,
+        suggestedVramBudget: plan.suggestedVramBudget,
+      }
+    }
+    if (plan.auto) {
+      pushLog(
+        'host',
+        plan.gpuVramTotalMb !== null
+          ? `显存预算 auto -> ${plan.vramBudget}（检测到 ${plan.gpuName ?? 'GPU'} 总显存 ${Math.round(plan.gpuVramTotalMb / 1024)} GB）`
+          : '显存预算 auto（未能读取 GPU 显存，交给 tela 自动规划）',
+      )
+    } else if (plan.budgetExceedsGpu) {
+      pushLog(
+        'host',
+        `警告：显存预算 ${plan.vramBudget} 超过检测到的显存 ${Math.round(plan.gpuVramTotalMb / 1024)} GB，建议改为 ${plan.suggestedVramBudget}`,
+      )
+    }
+    if (plan.addRefinerHost) pushLog('host', '低显存模式：自动添加 --refiner-residency host')
+
+    const args = buildArgs(cfg, plan)
     const shownArgs = redactArgs(args)
     pushLog('host', `启动 tela: ${exe} ${shownArgs.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`)
+    launchPlan = plan
     stopRequested = false
     state.external = false
     state.ready = false
@@ -331,6 +413,7 @@ export function createEngine({ getConfig }) {
       })
     } catch (error) {
       child = null
+      launchPlan = null
       state.status = 'error'
       state.error = error instanceof Error ? error.message : String(error)
       return snapshot(true)
@@ -351,6 +434,7 @@ export function createEngine({ getConfig }) {
       const expected = stopRequested
       pushLog('host', `tela 进程退出 code=${code ?? 'null'} signal=${signal ?? 'null'}`)
       child = null
+      launchPlan = null
       state.pid = null
       state.external = false
       state.ready = false
@@ -431,14 +515,13 @@ export function createEngine({ getConfig }) {
     }
   }
 
-  function doctor() {
-    const cfg = getConfig()
+  function probeDoctor(cfg = getConfig(), timeoutMs = 60000) {
     const exe = resolveTelaExe(cfg)
     if (!exe) return { ok: false, error: '未找到 tela 可执行文件' }
     const out = spawnSync(exe, ['doctor', '--json'], {
       env: buildEnv(cfg),
       encoding: 'utf8',
-      timeout: 60000,
+      timeout: timeoutMs,
       windowsHide: true,
       maxBuffer: 8 * 1024 * 1024,
     })
@@ -454,6 +537,16 @@ export function createEngine({ getConfig }) {
     }
   }
 
+  function doctor() {
+    const result = probeDoctor()
+    if (!result.ok) return result
+    return {
+      ok: true,
+      report: result.report,
+      suggestedVramBudget: suggestVramBudget(result.report?.gpu?.vram_total_mb),
+    }
+  }
+
   function recentLogs(count = 300) {
     return logs.slice(-count)
   }
@@ -465,13 +558,25 @@ export function createEngine({ getConfig }) {
 
   function snapshot(withError = false) {
     const cfg = getConfig()
+    const configuredVramBudget = (cfg.launch.vramBudget || 'auto').trim() || 'auto'
+    const gpuVramTotalMb = launchPlan?.gpuVramTotalMb ?? lastHardware?.gpuVramTotalMb ?? null
+    const configuredMb = parseVramBudgetMb(configuredVramBudget)
+    const budgetExceedsGpu =
+      configuredMb !== null && gpuVramTotalMb !== null && configuredMb > gpuVramTotalMb
     return {
       ...state,
       managed: Boolean(child),
       exe: resolveTelaExe(cfg),
       ffmpeg: resolveTool('ffmpeg', cfg),
       ffprobe: resolveTool('ffprobe', cfg),
-      args: redactArgs(buildArgs(cfg)),
+      vramBudget: launchPlan?.vramBudget ?? configuredVramBudget,
+      vramBudgetConfigured: configuredVramBudget,
+      vramSuggested: launchPlan?.suggestedVramBudget ?? lastHardware?.suggestedVramBudget ?? null,
+      gpuName: launchPlan?.gpuName ?? lastHardware?.gpuName ?? null,
+      gpuVramTotalMb,
+      budgetExceedsGpu,
+      refinerHostAuto: launchPlan?.addRefinerHost ?? false,
+      args: redactArgs(buildArgs(cfg, launchPlan ?? undefined)),
       hostError: withError ? state.error : undefined,
     }
   }

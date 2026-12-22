@@ -85,6 +85,13 @@ interface HostStatus {
     ffmpeg: string | null
     ffprobe: string | null
     args: string[]
+    vramBudget?: string
+    vramBudgetConfigured?: string
+    vramSuggested?: string | null
+    gpuName?: string | null
+    gpuVramTotalMb?: number | null
+    budgetExceedsGpu?: boolean
+    refinerHostAuto?: boolean
   }
   comfy: {
     status: 'stopped' | 'starting' | 'ready' | 'error' | string
@@ -183,6 +190,14 @@ function formatSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
+function budgetMb(value: string): number | null {
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(gb|gib|mb|mib)?\s*$/i.exec(value)
+  if (!match) return null
+  const amount = Number(match[1])
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  return (match[2] ?? 'gb').toLowerCase().startsWith('g') ? amount * 1024 : amount
+}
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -216,6 +231,7 @@ export function HostDialog() {
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [doctor, setDoctor] = useState<Record<string, unknown> | null>(null)
+  const [suggestedVram, setSuggestedVram] = useState<string | null>(null)
   const [modelsState, setModelsState] = useState<ModelsState | null>(null)
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [logSource, setLogSource] = useState<'tela' | 'comfy'>('tela')
@@ -435,13 +451,31 @@ export function HostDialog() {
       await refresh()
     })
 
+  const fetchDoctor = async () => {
+    const res = await hostGet<{
+      ok: boolean
+      report?: Record<string, unknown>
+      suggestedVramBudget?: string
+      error?: string
+    }>('/api/engine/doctor')
+    if (!res.ok) throw new Error(res.error ?? 'doctor 失败')
+    setDoctor(res.report ?? null)
+    setSuggestedVram(res.suggestedVramBudget ?? null)
+    return res
+  }
+
   const runDoctor = () =>
     run('doctor', async () => {
-      const res = await hostGet<{ ok: boolean; report?: Record<string, unknown>; error?: string }>(
-        '/api/engine/doctor',
-      )
-      if (!res.ok) throw new Error(res.error ?? 'doctor 失败')
-      setDoctor(res.report ?? null)
+      await fetchDoctor()
+    })
+
+  const applySuggestedVram = () =>
+    run('vram-suggest', async () => {
+      const res = await fetchDoctor()
+      const suggestion = res.suggestedVramBudget
+      if (!suggestion || suggestion === 'auto') throw new Error('未能读取本机显存，保留 auto 即可')
+      setForm((prev) => ({ ...prev, vramBudget: suggestion }))
+      setNotice(`已按本机显存填入 ${suggestion}，保存后生效`)
     })
 
   const saveDirs = () =>
@@ -557,6 +591,12 @@ export function HostDialog() {
         build?: { cuda_architectures?: string; cuda_toolkit?: string }
       }
     | null
+  const gpuTotalMb = Number(report?.gpu?.vram_total_mb) || 0
+  const gpuTotalLabel = gpuTotalMb > 0 ? Math.round(gpuTotalMb / 1024) : null
+  const vramSuggestion = suggestedVram ?? status?.engine.vramSuggested ?? null
+  const vramIsAuto = !form.vramBudget.trim() || form.vramBudget.trim().toLowerCase() === 'auto'
+  const formBudgetMb = budgetMb(form.vramBudget)
+  const vramExceedsGpu = gpuTotalMb > 0 && formBudgetMb !== null && formBudgetMb > gpuTotalMb
 
   return (
     <div
@@ -761,6 +801,33 @@ export function HostDialog() {
                   </div>
                 )}
 
+                <div className="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[9.5px] text-ink-3">
+                  <span>
+                    vram-budget：
+                    <b className={status?.engine.budgetExceedsGpu ? 'text-kind-danger' : 'text-ink-2'}>
+                      {status?.engine.vramBudget ?? status?.config.launch.vramBudget ?? 'auto'}
+                    </b>
+                    {status?.engine.vramBudgetConfigured?.toLowerCase() === 'auto' &&
+                    status.engine.vramBudget &&
+                    status.engine.vramBudget.toLowerCase() !== 'auto'
+                      ? '（auto 自动选择）'
+                      : ''}
+                  </span>
+                  {status?.engine.gpuVramTotalMb ? (
+                    <span>
+                      检测到显存：{status.engine.gpuName ? `${status.engine.gpuName} · ` : ''}
+                      {Math.round(status.engine.gpuVramTotalMb / 1024)} GB
+                    </span>
+                  ) : null}
+                  {status?.engine.refinerHostAuto ? <span>低显存模式：refiner 已放主机内存</span> : null}
+                </div>
+                {status?.engine.budgetExceedsGpu && status?.engine.vramSuggested ? (
+                  <div className="mb-1.5 text-[9.5px] text-kind-danger">
+                    当前显存预算 {status.engine.vramBudgetConfigured} 超过本机显存，建议改为 {status.engine.vramSuggested}
+                    （可在“目录与启动”中修改）。
+                  </div>
+                ) : null}
+
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[9.5px] text-ink-3">
                   <span>
                     ffmpeg：
@@ -901,6 +968,7 @@ export function HostDialog() {
                         显存：{Math.round((report.gpu?.vram_free_mb ?? 0) / 1024)} /{' '}
                         {Math.round((report.gpu?.vram_total_mb ?? 0) / 1024)} GB 可用
                       </span>
+                      {vramSuggestion ? <span>推荐 vram-budget：{vramSuggestion}</span> : null}
                       <span>
                         内存：{Math.round((report.host?.ram_avail_mb ?? 0) / 1024)} /{' '}
                         {Math.round((report.host?.ram_total_mb ?? 0) / 1024)} GB 可用
@@ -1034,15 +1102,39 @@ export function HostDialog() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[10px] text-ink-2" htmlFor="launch-vram">
-                      vram-budget（如 14gb、12gb、auto）
-                    </label>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <label className="block text-[10px] text-ink-2" htmlFor="launch-vram">
+                        vram-budget（auto 自动按显存，或 14gb / 6gb 等）
+                      </label>
+                      <button
+                        type="button"
+                        className="btn h-5 gap-1 px-1.5 text-[9px]"
+                        disabled={busy !== null}
+                        onClick={() => void applySuggestedVram()}
+                      >
+                        按本机显存推荐
+                      </button>
+                    </div>
                     <input
                       id="launch-vram"
                       className={INPUT}
                       value={form.vramBudget}
                       onChange={(event) => setForm((prev) => ({ ...prev, vramBudget: event.target.value }))}
                     />
+                    {vramExceedsGpu && gpuTotalLabel !== null ? (
+                      <p className="mt-1 text-[9px] leading-relaxed text-kind-danger">
+                        当前填写 {form.vramBudget} 超过本机显存 {gpuTotalLabel} GB
+                        {vramSuggestion ? `，建议改为 ${vramSuggestion}` : '，建议改为 auto'}。
+                      </p>
+                    ) : vramIsAuto && vramSuggestion ? (
+                      <p className="mt-1 text-[9px] leading-relaxed text-ink-3">
+                        启动时会按本机显存自动选择（当前推荐 {vramSuggestion}）。
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[9px] leading-relaxed text-ink-3">
+                        auto：启动 tela 前检测显卡显存并选择安全预算；显存 ≤8GB 且内存 ≥16GB 时自动把 refiner 放到主机内存。
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-2">
